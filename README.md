@@ -45,6 +45,8 @@ MOB1024_Lab6_MySQL/
 
 **Code Java không đổi:** `DriverManager`, `Connection`, `PreparedStatement`, `ResultSet`, `executeQuery`/`executeUpdate`, `RETURN_GENERATED_KEYS`… dùng y hệt. Đó chính là lợi ích của JDBC: đổi CSDL chỉ sửa driver + URL + câu SQL đặc thù.
 
+> Bảng đối chiếu đầy đủ (kiểu dữ liệu, câu truy vấn, stored procedure, thông báo lỗi): xem [Phụ lục](#phụ-lục--bảng-đối-chiếu-đầy-đủ-sql-server--mysql) cuối file.
+
 ---
 
 ## Bài 1 – Tạo CSDL & kết nối (4đ)
@@ -112,6 +114,94 @@ try (Connection conn = DBConnect.getConnection();          // ② mở kết n�
 1. Prompt: *"Viết câu SQL **MySQL** và code JDBC (PreparedStatement + ResultSet) ánh xạ sang class Student(studentId, studentName, gender, gpa) cho yêu cầu: tìm tất cả sinh viên có GPA > 3.0"* (và *"đếm số node theo level"* cho bảng tree).
 2. So code AI với mẫu "code AI thường đưa ra" trong comment của `findByGpaGreaterThan`, tìm lỗi: nối chuỗi (SQL Injection), không đóng tài nguyên, `SELECT *`, `getDouble` với cột NULL, không bắt `SQLException`.
 3. Sửa và code `findByGpaGreaterThan()`, `countByLevel()`. Chạy Main kiểm tra.
+
+---
+
+## Phụ lục – Bảng đối chiếu đầy đủ SQL Server ↔ MySQL
+Dùng khi chuyển code / câu SQL từ slide, Lab 7, Assignment (viết cho SQL Server) sang MySQL.
+
+### 1. Kết nối (JDBC)
+| | SQL Server | MySQL |
+|---|---|---|
+| File driver | `mssql-jdbc-12.6.3.jre11.jar` | `mysql-connector-j-26.10.0.jar` |
+| Class driver (không cần `Class.forName`) | `com.microsoft.sqlserver.jdbc.SQLServerDriver` | `com.mysql.cj.jdbc.Driver` |
+| URL | `jdbc:sqlserver://localhost:1433;databaseName=lab06_jdbc;encrypt=true;trustServerCertificate=true;` | `jdbc:mysql://localhost:3306/lab06_jdbc?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh` |
+| Cổng mặc định | 1433 | 3306 |
+| User mặc định | `sa` | `root` (XAMPP: mật khẩu rỗng) |
+| Công cụ quản lý | SSMS | MySQL Workbench, phpMyAdmin |
+| Dịch vụ Windows | `MSSQLSERVER` / `SQLEXPRESS` | `MySQL80` (XAMPP: bấm Start trong Control Panel) |
+
+### 2. Tạo database và bảng (DDL)
+| | SQL Server | MySQL |
+|---|---|---|
+| Xóa DB nếu có | `IF DB_ID('x') IS NOT NULL DROP DATABASE x;` (2016+: `DROP DATABASE IF EXISTS x`) | `DROP DATABASE IF EXISTS x;` |
+| Tạo DB hỗ trợ tiếng Việt | `CREATE DATABASE x;` (dùng `NVARCHAR`) | `CREATE DATABASE x CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;` |
+| Ngăn cách lô lệnh | `GO` | `;` |
+| Schema | `dbo.student` | Không có, viết `student` (DB chính là schema) |
+| Khóa tự tăng | `INT IDENTITY(1,1) PRIMARY KEY` | `INT AUTO_INCREMENT PRIMARY KEY` |
+| Chuỗi Unicode | `NVARCHAR(100)`, giá trị `N'Nguyễn'` | `VARCHAR(100)` (DB `utf8mb4`), giá trị `'Nguyễn'` |
+| Chuỗi dài | `NVARCHAR(MAX)` | `TEXT` / `LONGTEXT` |
+| Số thực | `FLOAT` (8 byte) | **`DOUBLE`** (`FLOAT` của MySQL chỉ 4 byte, gây sai số) |
+| Tiền | `DECIMAL(18,2)` hoặc `MONEY` | `DECIMAL(18,2)` |
+| Đúng/sai | `BIT` | `BOOLEAN` (thực chất `TINYINT(1)`) |
+| Ngày giờ | `DATE`, `DATETIME2` | `DATE`, `DATETIME` |
+| CHECK | Luôn kiểm tra | Chỉ từ MySQL 8.0.16 / MariaDB 10.2; bản cũ hơn bỏ qua |
+| Giá trị mặc định là thời điểm hiện tại | `DEFAULT GETDATE()` | `DEFAULT CURRENT_TIMESTAMP` |
+| Đặt tên cột trùng từ khóa | `[level]` | `` `level` `` |
+| Comment | `-- abc` | `-- abc` (**bắt buộc có dấu cách** sau `--`) hoặc `# abc` |
+
+### 3. Câu truy vấn hay gặp
+| Việc | SQL Server | MySQL |
+|---|---|---|
+| Lấy N dòng đầu | `SELECT TOP 5 * FROM student` | `SELECT * FROM student LIMIT 5` |
+| Phân trang (bỏ 10, lấy 5) | `ORDER BY id OFFSET 10 ROWS FETCH NEXT 5 ROWS ONLY` | `ORDER BY id LIMIT 5 OFFSET 10` |
+| Nối chuỗi | `a + ' ' + b` hoặc `CONCAT(a, ' ', b)` | `CONCAT(a, ' ', b)` (`+` sẽ cộng số) |
+| Thay NULL | `ISNULL(gpa, 0)` | `IFNULL(gpa, 0)` (cả hai đều có `COALESCE`) |
+| Độ dài chuỗi | `LEN(s)` | `CHAR_LENGTH(s)` (`LENGTH` đếm byte) |
+| Thời điểm hiện tại | `GETDATE()` | `NOW()` |
+| Lấy ngày hiện tại | `CAST(GETDATE() AS DATE)` | `CURDATE()` |
+| Cộng ngày | `DATEADD(DAY, 7, d)` | `DATE_ADD(d, INTERVAL 7 DAY)` |
+| Định dạng ngày | `FORMAT(d, 'dd/MM/yyyy')` | `DATE_FORMAT(d, '%d/%m/%Y')` |
+| If trong câu SELECT | `IIF(gpa >= 3.2, 'Giỏi', 'Khá')` | `IF(gpa >= 3.2, 'Giỏi', 'Khá')` (`CASE WHEN` dùng được cả hai) |
+| Id vừa thêm (trong SQL) | `SCOPE_IDENTITY()` | `LAST_INSERT_ID()` |
+| Thêm, nếu trùng thì sửa | `MERGE ...` | `INSERT ... ON DUPLICATE KEY UPDATE ...` |
+| Tìm kiếm `LIKE` | Không phân biệt hoa thường (theo collation mặc định) | Không phân biệt hoa thường (`utf8mb4_unicode_ci`) |
+| Tên bảng hoa/thường | Không phân biệt | Windows không phân biệt, **Linux phân biệt** |
+
+### 4. Stored procedure (Lab 7 mở rộng)
+| | SQL Server | MySQL |
+|---|---|---|
+| Khai báo | `CREATE PROCEDURE sp_x @min FLOAT, @total INT OUTPUT AS BEGIN ... END` | `DELIMITER //` `CREATE PROCEDURE sp_x(IN p_min DOUBLE, OUT p_total INT) BEGIN ... END //` `DELIMITER ;` |
+| Tham số | `@min` | `p_min` (không có `@`), ghi rõ `IN` / `OUT` / `INOUT` |
+| Biến | `DECLARE @x INT; SET @x = 1;` | Trong procedure: `DECLARE x INT; SET x = 1;`. Ngoài procedure: `SET @x = 1;` |
+| Gọi thử trong công cụ | `DECLARE @t INT; EXEC sp_x 1000, @t OUTPUT; SELECT @t;` | `CALL sp_x(1000, @t); SELECT @t;` |
+| Xóa nếu có | `DROP PROCEDURE IF EXISTS sp_x` (2016+) | `DROP PROCEDURE IF EXISTS sp_x;` |
+| **Gọi từ JDBC** | `conn.prepareCall("{call sp_x(?, ?)}")` + `registerOutParameter(2, Types.INTEGER)` | **Giống hệt** |
+
+### 5. Code JDBC: gần như không đổi
+| | Ghi chú |
+|---|---|
+| `DriverManager`, `Connection`, `PreparedStatement`, `ResultSet`, `CallableStatement` | Giống hệt |
+| `executeQuery()` / `executeUpdate()` / `addBatch()` / `executeBatch()` | Giống hệt |
+| `RETURN_GENERATED_KEYS` + `getGeneratedKeys()` | Chạy được cả hai |
+| `setAutoCommit(false)`, `commit()`, `rollback()` | Giống hệt. MySQL cần bảng `ENGINE=InnoDB`, là mặc định từ MySQL 5.5 |
+| `Types` cho cột số thực | `Types.FLOAT` (SQL Server) → nên dùng `Types.DOUBLE` (MySQL) |
+| Mức cô lập transaction mặc định | SQL Server `READ COMMITTED`, MySQL `REPEATABLE READ` |
+| Phải sửa khi đổi CSDL | Driver, URL, user/password, và **câu SQL đặc thù** (`dbo.`, `TOP`, `ISNULL`…) |
+
+### 6. Lỗi thường gặp (`e.getMessage()` / `e.getErrorCode()`)
+| Tình huống | SQL Server | MySQL |
+|---|---|---|
+| Chưa có jar | `No suitable driver found` | `No suitable driver found for jdbc:mysql://...` |
+| Sai mật khẩu | `Login failed for user 'sa'` (18456) | `Access denied for user 'root'@'localhost'` (1045) |
+| Sai tên database | `Cannot open database "..."` (4060) | `Unknown database '...'` (1049) |
+| Server chưa chạy / sai cổng | `The TCP/IP connection to the host ... has failed` | `Communications link failure` |
+| MySQL 8 thiếu tham số | | `Public Key Retrieval is not allowed`: thêm `allowPublicKeyRetrieval=true` |
+| Chưa tạo bảng | `Invalid object name 'dbo.student'` (208) | `Table 'lab06_jdbc.student' doesn't exist` (1146) |
+| Sai tên cột | `Invalid column name 'x'` (207) | `Unknown column 'x' in 'field list'` (1054) |
+| Vi phạm CHECK | `The INSERT statement conflicted with the CHECK constraint ...` (547) | `Check constraint 'chk_student_gpa' is violated.` (3819) |
+| Trùng khóa chính / unique | `Violation of PRIMARY KEY constraint ...` (2627) | `Duplicate entry '1' for key 'PRIMARY'` (1062) |
+| Gọi nhầm `executeQuery` cho INSERT | `The statement did not return a result set.` | `Statement.executeQuery() cannot issue statements that do not produce result sets.` |
 
 ---
 <sub>Driver MySQL Connector/J © Oracle, giấy phép GPLv2 kèm Universal FOSS Exception – tải từ Maven Central (`com.mysql:mysql-connector-j:26.10.0`).</sub>
